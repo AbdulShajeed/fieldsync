@@ -2,12 +2,20 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
-import { useAuth } from "@/store/auth";
+import { clearLocalData } from "@/db/database";
+import { onSignOut, useAuth } from "@/store/auth";
 import { useSettings } from "@/store/settings";
+import { startSyncRuntime } from "@/sync/runtime";
 import { useAppTheme } from "@/theme";
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+});
+
+// Another person may sign in next on a shared device, so drop local data.
+onSignOut(async () => {
+  await clearLocalData();
+  queryClient.clear();
 });
 
 export default function RootLayout() {
@@ -19,6 +27,11 @@ export default function RootLayout() {
     void useAuth.getState().restore();
     void useSettings.getState().restore();
   }, []);
+
+  useEffect(() => {
+    if (!signedIn) return;
+    return startSyncRuntime(queryClient);
+  }, [signedIn]);
 
   const base = isDark ? DarkTheme : DefaultTheme;
   const theme = {
