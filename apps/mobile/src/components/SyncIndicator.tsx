@@ -1,10 +1,11 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Pressable, StyleSheet, Text } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { requestSync } from "@/sync/runtime";
 import { useSyncStatus } from "@/store/sync";
-import { useAppTheme } from "@/theme";
+import { fonts, useAppTheme } from "@/theme";
+import { PressableScale } from "./ui";
 
-/** Small header pill showing offline state and how many changes are waiting. */
+/** Header pill showing offline state and how many changes are waiting. Sits on the dark header. */
 export function SyncIndicator() {
   const { colors } = useAppTheme();
   const { state, pending, online, lastSyncedAt } = useSyncStatus();
@@ -13,23 +14,26 @@ export function SyncIndicator() {
 
   const label = !online ? "Offline" : state === "syncing" || firstSync ? "Syncing" : pending > 0 ? `${pending} waiting` : "Synced";
   const icon = !online
-    ? "cloud-offline-outline"
+    ? "cloud-offline"
     : state === "syncing" || firstSync
-      ? "sync-outline"
+      ? "sync"
       : pending > 0
-        ? "cloud-upload-outline"
-        : "cloud-done-outline";
-  const tint = !online ? colors.warning : state === "error" ? colors.danger : colors.muted;
+        ? "cloud-upload"
+        : "checkmark-circle";
+  const tint = !online ? colors.warning : state === "error" ? colors.danger : pending > 0 ? colors.warning : colors.primary;
 
   return (
-    <Pressable onPress={requestSync} style={styles.pill} accessibilityLabel={`Sync status: ${label}`}>
-      <Ionicons name={icon} size={16} color={tint} />
-      <Text style={[styles.text, { color: tint }]}>{label}</Text>
-    </Pressable>
+    <PressableScale onPress={requestSync} accessibilityLabel={`Sync status: ${label}`} style={styles.wrap}>
+      <View style={[styles.pill, { borderColor: tint + "88", backgroundColor: tint + "1A" }]}>
+        <Ionicons name={icon} size={14} color={tint} />
+        <Text style={[styles.text, { color: tint }]}>{label}</Text>
+      </View>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
-  pill: { flexDirection: "row", alignItems: "center", gap: 4, paddingHorizontal: 12 },
-  text: { fontSize: 13, fontWeight: "500" },
+  wrap: { paddingHorizontal: 12 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 5, borderWidth: 1, borderRadius: 4, paddingHorizontal: 8, paddingVertical: 4 },
+  text: { fontSize: 13, fontFamily: fonts.displaySemi, textTransform: "uppercase", letterSpacing: 0.8 },
 });
