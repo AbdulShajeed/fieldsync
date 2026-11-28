@@ -6,7 +6,7 @@ import { SignaturePad, type SignatureValue } from "@/components/SignaturePad";
 import { Button, Field } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
 import { saveSignature } from "@/sync/actions";
-import { spacing, useAppTheme } from "@/theme";
+import { fonts, spacing, useAppTheme } from "@/theme";
 
 export default function SignatureScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -31,7 +31,7 @@ export default function SignatureScreen() {
 
   return (
     <View style={{ padding: spacing.lg, gap: spacing.md }}>
-      <Text style={{ color: colors.muted }}>Ask the customer to sign below to confirm the work is done.</Text>
+      <Text style={{ color: colors.muted, fontFamily: fonts.body }}>Ask the customer to sign below to confirm the work is done.</Text>
       <SignaturePad key={padKey} onChange={onChange} />
       <Button
         title="Clear"

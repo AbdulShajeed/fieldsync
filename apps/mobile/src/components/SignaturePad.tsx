@@ -85,6 +85,6 @@ export function SignaturePreview({ svgPath, width, height }: SignatureValue) {
 }
 
 const styles = StyleSheet.create({
-  pad: { borderWidth: 1, borderRadius: radius.md, overflow: "hidden" },
-  preview: { borderWidth: 1, borderRadius: radius.md, padding: 8 },
+  pad: { borderWidth: 2, borderStyle: "dashed", borderRadius: radius.md, overflow: "hidden" },
+  preview: { borderWidth: 1.5, borderRadius: radius.md, padding: 8 },
 });

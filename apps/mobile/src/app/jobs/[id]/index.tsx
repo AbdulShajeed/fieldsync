@@ -2,10 +2,13 @@ import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
-import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Alert } from "@/lib/alert";
+import { MapTile } from "@/components/art";
+import { OfflineBanner } from "@/components/OfflineBanner";
+import { ProgressSteps } from "@/components/ProgressSteps";
 import { SignaturePreview } from "@/components/SignaturePad";
-import { Button, Card, EmptyState, Field, SectionTitle, StatusBadge } from "@/components/ui";
+import { Button, Card, EmptyState, Field, PressableScale, SectionTitle, Skeleton, StatusBadge } from "@/components/ui";
 import { useJob } from "@/hooks/useJobs";
 import { api, authHeaders } from "@/lib/api";
 import { API_URL } from "@/lib/config";
@@ -15,14 +18,14 @@ import { useAuth } from "@/store/auth";
 import { useSyncStatus } from "@/store/sync";
 import { checkIn, completeJob, saveNotes } from "@/sync/actions";
 import { requestSync } from "@/sync/runtime";
-import { spacing, useAppTheme } from "@/theme";
+import { depth, fonts, radius, spacing, useAppTheme } from "@/theme";
 
 const fmt = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 
 export default function JobDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const { data: job, isLoading } = useJob(id);
   const isAdmin = useAuth((s) => s.user?.role === "ADMIN");
   const online = useSyncStatus((s) => s.online);
@@ -32,11 +35,27 @@ export default function JobDetailScreen() {
   const [notes, setNotes] = useState("");
   useEffect(() => setNotes(job?.notes ?? ""), [job?.notes]);
 
-  if (isLoading) return null;
+  if (isLoading) {
+    return (
+      <View style={{ padding: spacing.lg, gap: spacing.md }}>
+        <Skeleton height={190} style={{ borderRadius: radius.md }} />
+        <Skeleton height={120} />
+        <Skeleton height={80} />
+      </View>
+    );
+  }
   if (!job) return <EmptyState icon="alert-circle-outline" title="Job not found" message="It may have been reassigned." />;
 
   const open = job.status === "ASSIGNED" || job.status === "IN_PROGRESS";
   const checkedIn = job.checkIns.length > 0;
+  const latestCheckIn = job.checkIns[job.checkIns.length - 1] ?? null;
+  const steps = [
+    { label: "Check in", done: checkedIn },
+    { label: "Photos", done: job.photos.length > 0 },
+    { label: "Notes", done: job.notes.trim().length > 0 },
+    { label: "Signed", done: job.signature !== null },
+    { label: "Complete", done: job.status === "COMPLETED" },
+  ];
 
   async function run(label: string, task: () => Promise<unknown>) {
     setBusy(label);
@@ -61,38 +80,68 @@ export default function JobDetailScreen() {
   }
 
   return (
-    <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }}>
-      <Stack.Screen options={{ title: job.title }} />
+    <View style={{ flex: 1 }}>
+    <OfflineBanner />
+    <ScrollView contentContainerStyle={{ paddingBottom: 56 }}>
+      <Stack.Screen options={{ title: "Job" }} />
 
-      <Card>
+      <View style={[styles.hero, { backgroundColor: colors.ink, borderBottomColor: colors.primary }]}>
         <View style={styles.row}>
-          <StatusBadge status={job.status} />
+          <StatusBadge status={job.status} onDark />
           {job.hasPendingChanges ? (
             <View style={styles.inline}>
-              <Ionicons name="cloud-upload-outline" size={16} color={colors.warning} />
-              <Text style={{ color: colors.warning, fontSize: 13 }}>Not synced yet</Text>
+              <Ionicons name="cloud-upload" size={15} color={colors.warning} />
+              <Text style={{ color: colors.warning, fontSize: 13, fontFamily: fonts.bodyBold }}>Not synced yet</Text>
+            </View>
+          ) : job.priority === "HIGH" ? (
+            <View style={styles.inline}>
+              <Ionicons name="flame" size={15} color={colors.danger} />
+              <Text style={{ color: colors.danger, fontSize: 13, fontFamily: fonts.bodyBold }}>HIGH PRIORITY</Text>
             </View>
           ) : null}
         </View>
-        <Text style={[styles.h2, { color: colors.text }]}>{job.customerName}</Text>
-        <Text style={{ color: colors.muted }}>{job.address}</Text>
-        <Text style={{ color: colors.muted }}>Scheduled {fmt(job.scheduledAt)} · {job.priority.toLowerCase()} priority</Text>
-        {isAdmin ? <Text style={{ color: colors.muted }}>Technician: {job.assignee?.name ?? "Unassigned"}</Text> : null}
-        {job.description ? <Text style={{ color: colors.text, marginTop: spacing.xs }}>{job.description}</Text> : null}
-        <View style={[styles.row, { marginTop: spacing.sm }]}>
-          {job.customerPhone ? (
-            <LinkButton icon="call-outline" label="Call" onPress={() => Linking.openURL(`tel:${job.customerPhone}`)} />
-          ) : null}
-          <LinkButton icon="navigate-outline" label="Directions" onPress={() => openMaps(job)} />
+        <Text style={[styles.heroTitle, { color: colors.onInk }]}>{job.title}</Text>
+        <Text style={[styles.heroCustomer, { color: colors.primary }]}>{job.customerName}</Text>
+        <View style={styles.inline}>
+          <Ionicons name="location" size={15} color={colors.onInkMuted} />
+          <Text style={{ color: colors.onInkMuted, fontFamily: fonts.body, flex: 1 }}>{job.address}</Text>
         </View>
+        <View style={styles.inline}>
+          <Ionicons name="time" size={15} color={colors.onInkMuted} />
+          <Text style={{ color: colors.onInkMuted, fontFamily: fonts.mono, fontSize: 13 }}>{fmt(job.scheduledAt)}</Text>
+          {isAdmin ? <Text style={{ color: colors.onInkMuted, fontFamily: fonts.body }}>· {job.assignee?.name ?? "Unassigned"}</Text> : null}
+        </View>
+        <MapTile
+          label={`${job.lat.toFixed(4)}, ${job.lng.toFixed(4)}`}
+          sublabel={latestCheckIn ? (latestCheckIn.onSite ? `ON SITE · ${latestCheckIn.distanceMeters} m` : `OFF SITE · ${latestCheckIn.distanceMeters} m`) : "Not checked in"}
+          onSite={latestCheckIn ? latestCheckIn.onSite : null}
+        />
+        <View style={styles.actions}>
+          {job.customerPhone ? (
+            <ActionTile icon="call" label="Call" onPress={() => Linking.openURL(`tel:${job.customerPhone}`)} />
+          ) : null}
+          <ActionTile icon="navigate" label="Directions" onPress={() => openMaps(job)} />
+        </View>
+      </View>
+
+      <View style={{ padding: spacing.lg, gap: spacing.md }}>
+      {job.description ? (
+        <Card>
+          <Text style={{ color: colors.muted, fontSize: 12, fontFamily: fonts.displaySemi, textTransform: "uppercase", letterSpacing: 1.2 }}>Brief</Text>
+          <Text style={{ color: colors.text, fontFamily: fonts.body, fontSize: 16, lineHeight: 22 }}>{job.description}</Text>
+        </Card>
+      ) : null}
+
+      <Card raised>
+        <ProgressSteps steps={steps} />
       </Card>
 
       <SectionTitle>Check-in</SectionTitle>
       {job.checkIns.map((c) => (
-        <Card key={c.id}>
-          <View style={styles.row}>
-            <Text style={{ color: colors.text }}>{fmt(c.capturedAt)}</Text>
-            <Text style={{ color: c.onSite ? colors.success : colors.warning, fontWeight: "600" }}>
+        <Card key={c.id} rail={c.onSite ? colors.success : colors.warning}>
+          <View style={[styles.row, { paddingLeft: spacing.sm }]}>
+            <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 13 }}>{fmt(c.capturedAt)}</Text>
+            <Text style={{ color: c.onSite ? colors.success : colors.warning, fontFamily: fonts.displaySemi, fontSize: 16, textTransform: "uppercase", letterSpacing: 0.8 }}>
               {c.onSite ? "On site" : "Off site"} · {c.distanceMeters} m
             </Text>
           </View>
@@ -111,16 +160,16 @@ export default function JobDetailScreen() {
       <SectionTitle>Photos</SectionTitle>
       <ScrollView horizontal contentContainerStyle={{ gap: spacing.sm }}>
         {job.photos.map((p) => (
-          <View key={p.id} style={{ width: 120, gap: 4 }}>
+          <View key={p.id} style={{ width: 128, gap: 4 }}>
             <Image
               source={p.url ? { uri: `${API_URL}${p.url}`, headers: authHeaders() } : { uri: p.localUri }}
-              style={[styles.thumb, { backgroundColor: colors.border }]}
+              style={[styles.thumb, { backgroundColor: colors.border }, depth(1, isDark)]}
             />
             {p.note ? <Text numberOfLines={2} style={{ color: colors.muted, fontSize: 12 }}>{p.note}</Text> : null}
           </View>
         ))}
       </ScrollView>
-      {job.photos.length === 0 ? <Text style={{ color: colors.muted }}>No photos yet.</Text> : null}
+      {job.photos.length === 0 ? <Text style={{ color: colors.muted, fontFamily: fonts.body }}>No photos yet.</Text> : null}
       {open ? (
         <Button title="Add photo" icon="camera-outline" variant="secondary" onPress={() => router.push(`/jobs/${job.id}/photo`)} />
       ) : null}
@@ -135,10 +184,10 @@ export default function JobDetailScreen() {
       {job.signature ? (
         <>
           <SignaturePreview {...job.signature} />
-          <Text style={{ color: colors.muted }}>Signed by {job.signature.signedBy} on {fmt(job.signature.signedAt)}</Text>
+          <Text style={{ color: colors.muted, fontFamily: fonts.body }}>Signed by {job.signature.signedBy} on {fmt(job.signature.signedAt)}</Text>
         </>
       ) : (
-        <Text style={{ color: colors.muted }}>Not signed yet.</Text>
+        <Text style={{ color: colors.muted, fontFamily: fonts.body }}>Not signed yet.</Text>
       )}
       {open ? (
         <Button
@@ -159,7 +208,7 @@ export default function JobDetailScreen() {
             onPress={() => run("complete", () => completeJob(job.id))}
           />
           {!checkedIn || !job.signature ? (
-            <Text style={{ color: colors.muted, textAlign: "center" }}>Check in and collect a signature to complete.</Text>
+            <Text style={{ color: colors.muted, textAlign: "center", fontFamily: fonts.body }}>Check in and collect a signature to complete.</Text>
           ) : null}
         </View>
       ) : null}
@@ -188,7 +237,9 @@ export default function JobDetailScreen() {
           }
         />
       ) : null}
+      </View>
     </ScrollView>
+    </View>
   );
 }
 
@@ -201,20 +252,24 @@ function openMaps(job: Job) {
   void Linking.openURL(url);
 }
 
-function LinkButton({ icon, label, onPress }: { icon: "call-outline" | "navigate-outline"; label: string; onPress: () => void }) {
+function ActionTile({ icon, label, onPress }: { icon: "call" | "navigate"; label: string; onPress: () => void }) {
   const { colors } = useAppTheme();
   return (
-    <Pressable onPress={onPress} style={[styles.inline, styles.link]}>
-      <Ionicons name={icon} size={18} color={colors.primary} />
-      <Text style={{ color: colors.primary, fontWeight: "600" }}>{label}</Text>
-    </Pressable>
+    <PressableScale accessibilityRole="button" onPress={onPress} style={[styles.tile, { borderColor: "#2C3630", backgroundColor: colors.inkSoft }]}>
+      <Ionicons name={icon} size={20} color={colors.primary} />
+      <Text style={[styles.tileText, { color: colors.onInk }]}>{label}</Text>
+    </PressableScale>
   );
 }
 
 const styles = StyleSheet.create({
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm },
-  inline: { flexDirection: "row", alignItems: "center", gap: 4 },
-  link: { paddingVertical: spacing.xs },
-  h2: { fontSize: 18, fontWeight: "600" },
-  thumb: { width: 120, height: 90, borderRadius: 8 },
+  inline: { flexDirection: "row", alignItems: "center", gap: 6 },
+  hero: { padding: spacing.lg, gap: spacing.sm, borderBottomWidth: 4, paddingBottom: spacing.xl },
+  heroTitle: { fontSize: 38, lineHeight: 40, fontFamily: fonts.display, textTransform: "uppercase", letterSpacing: 0.3, marginTop: spacing.xs },
+  heroCustomer: { fontSize: 20, fontFamily: fonts.displaySemi, textTransform: "uppercase", letterSpacing: 0.8 },
+  actions: { flexDirection: "row", gap: spacing.sm, marginTop: spacing.xs },
+  tile: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderWidth: 1.5, borderRadius: radius.sm, paddingVertical: 13 },
+  tileText: { fontSize: 18, fontFamily: fonts.display, textTransform: "uppercase", letterSpacing: 0.8 },
+  thumb: { width: 128, height: 96, borderRadius: radius.sm },
 });

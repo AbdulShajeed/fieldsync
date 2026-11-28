@@ -6,7 +6,7 @@ import { Alert } from "@/lib/alert";
 import { Button, Field } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
 import { addPhoto } from "@/sync/actions";
-import { spacing, useAppTheme } from "@/theme";
+import { fonts, spacing, useAppTheme } from "@/theme";
 
 export default function AddPhotoScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,7 +49,7 @@ export default function AddPhotoScreen() {
       {photo ? (
         <Image source={{ uri: photo.uri }} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 12 }} />
       ) : (
-        <Text style={{ color: colors.muted }}>Take a photo of the work, or pick one from the gallery.</Text>
+        <Text style={{ color: colors.muted, fontFamily: fonts.body }}>Take a photo of the work, or pick one from the gallery.</Text>
       )}
       <Button title={photo ? "Retake" : "Take photo"} icon="camera-outline" variant={photo ? "secondary" : "primary"} onPress={() => pick("camera")} />
       <Button title="Choose from gallery" icon="images-outline" variant="secondary" onPress={() => pick("library")} />
