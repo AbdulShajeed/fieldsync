@@ -1,0 +1,51 @@
+{
+  "expo": {
+    "name": "FieldSync",
+    "slug": "fieldsync",
+    "scheme": "fieldsync",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "dev.abdulshajeed.fieldsync",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "FieldSync uses your location to confirm check-ins at the job site.",
+        "NSCameraUsageDescription": "FieldSync uses the camera to attach photos to a job."
+      }
+    },
+    "android": {
+      "package": "dev.abdulshajeed.fieldsync",
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["ACCESS_FINE_LOCATION", "CAMERA"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "FieldSync uses your location to confirm check-ins at the job site."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "FieldSync uses the camera to attach photos to a job."
+        }
+      ],
+      "expo-notifications"
+    ]
+  }
+}
