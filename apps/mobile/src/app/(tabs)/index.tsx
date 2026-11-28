@@ -1,14 +1,16 @@
-import { Ionicons } from "@expo/vector-icons";
-import { router } from "expo-router";
 import { useMemo, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import { Card, EmptyState, StatusBadge } from "@/components/ui";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { JobCard } from "@/components/JobCard";
+import { OfflineBanner } from "@/components/OfflineBanner";
+import { Chip, EmptyState, Skeleton } from "@/components/ui";
 import { useJobs } from "@/hooks/useJobs";
 import type { LocalJob } from "@/lib/types";
 import { useAuth } from "@/store/auth";
 import { useSyncStatus } from "@/store/sync";
 import { requestSync } from "@/sync/runtime";
-import { spacing, useAppTheme } from "@/theme";
+import { depth, fonts, radius, spacing, useAppTheme } from "@/theme";
 
 type Filter = "active" | "done" | "all";
 
@@ -20,109 +22,120 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 const isActive = (job: LocalJob) => job.status === "ASSIGNED" || job.status === "IN_PROGRESS";
 
-function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
-}
-
 export default function JobsScreen() {
-  const { colors } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const isAdmin = useAuth((s) => s.user?.role === "ADMIN");
+  const name = useAuth((s) => s.user?.name.split(" ")[0]);
   const syncing = useSyncStatus((s) => s.state === "syncing");
-  const { data } = useJobs();
+  const pending = useSyncStatus((s) => s.pending);
+  const { data, isLoading } = useJobs();
   const [filter, setFilter] = useState<Filter>("active");
 
+  const all = useMemo(() => data ?? [], [data]);
   const jobs = useMemo(() => {
-    const all = data ?? [];
     if (filter === "active") return all.filter(isActive);
     if (filter === "done") return all.filter((j) => !isActive(j));
     return all;
-  }, [data, filter]);
+  }, [all, filter]);
+  const openCount = all.filter(isActive).length;
+  const highCount = all.filter((j) => isActive(j) && j.priority === "HIGH").length;
+
+  const header = (
+    <View style={styles.header}>
+      <Text style={[styles.hello, { color: colors.muted }]}>
+        {new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+      </Text>
+      <Text style={[styles.greeting, { color: colors.text }]}>{name ? `On the clock, ${name}` : "Today"}</Text>
+      <View style={styles.tiles}>
+        <Tile label="Open jobs" value={openCount} accent />
+        <Tile label="High priority" value={highCount} danger={highCount > 0} />
+        <Tile label="To send" value={pending} warn={pending > 0} />
+      </View>
+      <View style={styles.filters}>
+        {FILTERS.map((f) => (
+          <Chip key={f.value} label={f.label} selected={f.value === filter} onPress={() => setFilter(f.value)} />
+        ))}
+      </View>
+    </View>
+  );
 
   return (
     <View style={{ flex: 1 }}>
-      <View style={styles.filters}>
-        {FILTERS.map((f) => {
-          const selected = f.value === filter;
-          return (
-            <Pressable
-              key={f.value}
-              onPress={() => setFilter(f.value)}
-              style={[styles.chip, { borderColor: selected ? colors.primary : colors.border, backgroundColor: selected ? colors.primary : "transparent" }]}
-            >
-              <Text style={{ color: selected ? colors.primaryText : colors.text, fontWeight: "600" }}>{f.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-
+      <OfflineBanner />
       <FlatList
-        data={jobs}
+        data={isLoading ? [] : jobs}
         keyExtractor={(job) => job.id}
-        contentContainerStyle={{ padding: spacing.lg, paddingTop: 0, gap: spacing.md }}
-        refreshControl={<RefreshControl refreshing={syncing} onRefresh={requestSync} />}
+        contentContainerStyle={{ padding: spacing.lg, paddingBottom: 110, gap: spacing.md }}
+        refreshControl={<RefreshControl refreshing={syncing} onRefresh={requestSync} tintColor={colors.primary} />}
+        ListHeaderComponent={header}
         ListEmptyComponent={
-          <EmptyState
-            icon="briefcase-outline"
-            title={filter === "active" ? "No active jobs" : "Nothing here"}
-            message="Pull down to sync. New jobs show up here, even when you are offline later."
-          />
+          isLoading ? (
+            <View style={{ gap: spacing.md }}>
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} height={112} style={{ borderRadius: radius.md }} />
+              ))}
+            </View>
+          ) : (
+            <EmptyState
+              icon="briefcase-outline"
+              title={filter === "active" ? "No active jobs" : "Nothing here"}
+              message="Pull down to sync. New jobs show up here, even when you are offline later."
+            />
+          )
         }
-        renderItem={({ item }) => (
-          <Pressable onPress={() => router.push(`/jobs/${item.id}`)}>
-            <Card>
-              <View style={styles.row}>
-                <Text style={[styles.title, { color: colors.text }]} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                <StatusBadge status={item.status} />
-              </View>
-              <Text style={{ color: colors.muted }} numberOfLines={1}>
-                {item.customerName} · {item.address}
-              </Text>
-              <View style={styles.row}>
-                <Text style={{ color: colors.muted, fontSize: 13 }}>
-                  {formatWhen(item.scheduledAt)}
-                  {item.priority === "HIGH" ? "  ·  High priority" : ""}
-                  {isAdmin && item.assignee ? `  ·  ${item.assignee.name}` : ""}
-                </Text>
-                {item.hasPendingChanges ? <Ionicons name="cloud-upload-outline" size={16} color={colors.warning} /> : null}
-              </View>
-            </Card>
-          </Pressable>
-        )}
+        renderItem={({ item, index }) => <JobCard job={item} index={index} showAssignee={isAdmin} />}
       />
 
       {isAdmin ? (
         <Pressable
           accessibilityLabel="Create job"
           onPress={() => router.push("/admin/new-job")}
-          style={[styles.fab, { backgroundColor: colors.primary }]}
+          style={({ pressed }) => [styles.fab, { backgroundColor: colors.primary, borderColor: colors.ink, transform: [{ scale: pressed ? 0.94 : 1 }] }, depth(3, isDark)]}
         >
-          <Ionicons name="add" size={28} color={colors.primaryText} />
+          <Ionicons name="add" size={32} color={colors.primaryText} />
         </Pressable>
       ) : null}
     </View>
   );
 }
 
+function Tile({ label, value, accent, danger, warn }: { label: string; value: number; accent?: boolean; danger?: boolean; warn?: boolean }) {
+  const { colors, isDark } = useAppTheme();
+  const tone = danger ? colors.danger : warn ? colors.warning : colors.text;
+  return (
+    <View
+      style={[
+        styles.tile,
+        accent
+          ? { backgroundColor: colors.ink, borderColor: isDark ? colors.primary + "55" : colors.ink }
+          : { backgroundColor: colors.card, borderColor: colors.border },
+        depth(1, isDark),
+      ]}
+    >
+      <Text style={[styles.tileValue, { color: accent ? colors.primary : tone }]}>{value}</Text>
+      <Text style={[styles.tileLabel, { color: accent ? colors.onInkMuted : colors.muted }]}>{label}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  filters: { flexDirection: "row", gap: spacing.sm, padding: spacing.lg },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: 6 },
-  row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm },
-  title: { fontSize: 16, fontWeight: "600", flex: 1 },
+  header: { gap: spacing.md, marginBottom: spacing.xs },
+  hello: { fontSize: 13, fontFamily: fonts.displaySemi, textTransform: "uppercase", letterSpacing: 1.4, marginBottom: -8 },
+  greeting: { fontSize: 36, lineHeight: 38, fontFamily: fonts.display, textTransform: "uppercase", letterSpacing: 0.3 },
+  tiles: { flexDirection: "row", gap: spacing.sm },
+  tile: { flex: 1, borderWidth: 1, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.md },
+  tileValue: { fontSize: 38, lineHeight: 40, fontFamily: fonts.display },
+  tileLabel: { fontSize: 11.5, fontFamily: fonts.displaySemi, textTransform: "uppercase", letterSpacing: 1 },
+  filters: { flexDirection: "row", gap: spacing.sm },
   fab: {
     position: "absolute",
     right: spacing.xl,
     bottom: spacing.xl,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
+    width: 62,
+    height: 62,
+    borderRadius: 16,
+    borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
-    elevation: 4,
-    shadowColor: "#000",
-    shadowOpacity: 0.2,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
   },
 });

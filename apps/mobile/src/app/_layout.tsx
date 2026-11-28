@@ -1,5 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Barlow_400Regular, Barlow_500Medium, Barlow_600SemiBold } from "@expo-google-fonts/barlow";
+import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold } from "@expo-google-fonts/barlow-condensed";
+import { IBMPlexMono_500Medium } from "@expo-google-fonts/ibm-plex-mono";
+import { useFonts } from "expo-font";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect } from "react";
 import { clearLocalData } from "@/db/database";
@@ -8,7 +13,9 @@ import { useSettings } from "@/store/settings";
 import { listenForNotificationTaps, registerForPushNotifications, unregisterPushToken } from "@/notifications";
 import { connectRealtime } from "@/realtime/socket";
 import { startSyncRuntime } from "@/sync/runtime";
-import { useAppTheme } from "@/theme";
+import { fonts, useAppTheme } from "@/theme";
+
+void SplashScreen.preventAutoHideAsync();
 
 const queryClient = new QueryClient({
   // "always": the local screens read SQLite, so they must keep updating offline.
@@ -31,6 +38,14 @@ export default function RootLayout() {
   const ready = useAuth((s) => s.ready);
   const token = useAuth((s) => s.token);
   const signedIn = token !== null;
+  const [fontsLoaded, fontError] = useFonts({
+    Barlow_400Regular,
+    Barlow_500Medium,
+    Barlow_600SemiBold,
+    BarlowCondensed_600SemiBold,
+    BarlowCondensed_700Bold,
+    IBMPlexMono_500Medium,
+  });
 
   useEffect(() => {
     void useAuth.getState().restore();
@@ -53,16 +68,29 @@ export default function RootLayout() {
   const base = isDark ? DarkTheme : DefaultTheme;
   const theme = {
     ...base,
-    colors: { ...base.colors, background: colors.background, card: colors.card, text: colors.text, border: colors.border, primary: colors.primary },
+    colors: { ...base.colors, background: colors.background, card: colors.card, text: colors.text, border: colors.border, primary: colors.link },
   };
 
-  if (!ready) return null;
+  const fontsReady = fontsLoaded || fontError !== null;
+  useEffect(() => {
+    if (fontsReady && ready) void SplashScreen.hideAsync();
+  }, [fontsReady, ready]);
+
+  if (!ready || !fontsReady) return null;
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider value={theme}>
-        <StatusBar style={isDark ? "light" : "dark"} />
-        <Stack>
+        <StatusBar style="light" />
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.ink },
+            headerTintColor: colors.onInk,
+            headerShadowVisible: false,
+            headerTitleStyle: { fontFamily: fonts.display, fontSize: 23 },
+            contentStyle: { backgroundColor: colors.background },
+          }}
+        >
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="jobs/[id]/index" options={{ title: "Job" }} />
