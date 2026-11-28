@@ -7,12 +7,14 @@ import { useAppTheme } from "@/theme";
 /** Small header pill showing offline state and how many changes are waiting. */
 export function SyncIndicator() {
   const { colors } = useAppTheme();
-  const { state, pending, online } = useSyncStatus();
+  const { state, pending, online, lastSyncedAt } = useSyncStatus();
+  // Before the first sync finishes there is nothing to call "synced" yet.
+  const firstSync = lastSyncedAt === null && state !== "error";
 
-  const label = !online ? "Offline" : state === "syncing" ? "Syncing" : pending > 0 ? `${pending} waiting` : "Synced";
+  const label = !online ? "Offline" : state === "syncing" || firstSync ? "Syncing" : pending > 0 ? `${pending} waiting` : "Synced";
   const icon = !online
     ? "cloud-offline-outline"
-    : state === "syncing"
+    : state === "syncing" || firstSync
       ? "sync-outline"
       : pending > 0
         ? "cloud-upload-outline"

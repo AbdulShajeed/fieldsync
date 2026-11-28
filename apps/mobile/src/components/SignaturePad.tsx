@@ -62,7 +62,7 @@ export function SignaturePad({ height = 220, onChange }: { height?: number; onCh
       style={[styles.pad, { height, borderColor: colors.border, backgroundColor: colors.inputBackground }]}
       {...responder.panHandlers}
     >
-      <Svg width="100%" height="100%">
+      <Svg width="100%" height="100%" pointerEvents="none">
         {strokes.map((d, i) => (
           <Path key={i} d={d} stroke={ink} strokeWidth={2.5} fill="none" strokeLinecap="round" strokeLinejoin="round" />
         ))}

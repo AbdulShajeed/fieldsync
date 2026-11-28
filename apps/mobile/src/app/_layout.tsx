@@ -11,7 +11,12 @@ import { startSyncRuntime } from "@/sync/runtime";
 import { useAppTheme } from "@/theme";
 
 const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: 1, staleTime: 30_000 } },
+  // "always": the local screens read SQLite, so they must keep updating offline.
+  // React Query would otherwise pause queries while the browser reports offline.
+  defaultOptions: {
+    queries: { retry: 1, staleTime: 30_000, networkMode: "always" },
+    mutations: { networkMode: "always" },
+  },
 });
 
 // Another person may sign in next on a shared device, so drop local data.

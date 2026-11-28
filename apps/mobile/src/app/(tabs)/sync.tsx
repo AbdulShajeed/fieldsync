@@ -1,4 +1,5 @@
-import { Alert, FlatList, StyleSheet, Text, View } from "react-native";
+import { FlatList, StyleSheet, Text, View } from "react-native";
+import { Alert } from "@/lib/alert";
 import { Button, Card, EmptyState, SectionTitle } from "@/components/ui";
 import { discard, retryNow } from "@/db/outboxRepo";
 import { useOutbox } from "@/hooks/useJobs";

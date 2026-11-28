@@ -1,7 +1,8 @@
 import * as ImagePicker from "expo-image-picker";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Alert, Image, ScrollView, Text } from "react-native";
+import { Image, ScrollView, Text } from "react-native";
+import { Alert } from "@/lib/alert";
 import { Button, Field } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
 import { addPhoto } from "@/sync/actions";

@@ -1,4 +1,5 @@
-import { Alert, ScrollView, Text } from "react-native";
+import { ScrollView, Text } from "react-native";
+import { Alert } from "@/lib/alert";
 import { Button, Card, SectionTitle } from "@/components/ui";
 import { type ThemePreference, useSettings } from "@/store/settings";
 import { useAuth } from "@/store/auth";

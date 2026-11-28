@@ -1,6 +1,7 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useState } from "react";
-import { Alert, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { Alert } from "@/lib/alert";
 import { SignaturePad, type SignatureValue } from "@/components/SignaturePad";
 import { Button, Field } from "@/components/ui";
 import { errorMessage } from "@/lib/errors";
