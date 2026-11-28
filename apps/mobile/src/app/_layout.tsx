@@ -48,6 +48,10 @@ export default function RootLayout() {
         <Stack>
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="jobs/[id]/index" options={{ title: "Job" }} />
+            <Stack.Screen name="jobs/[id]/photo" options={{ title: "Add photo", presentation: "modal" }} />
+            <Stack.Screen name="jobs/[id]/signature" options={{ title: "Signature", presentation: "modal" }} />
+            <Stack.Screen name="admin/new-job" options={{ title: "New job", presentation: "modal" }} />
           </Stack.Protected>
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="login" options={{ headerShown: false }} />

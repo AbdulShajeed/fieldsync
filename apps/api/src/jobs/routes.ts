@@ -1,10 +1,13 @@
 import { Router } from "express";
+import { z } from "zod";
 import { currentUser, requireAuth, requireRole } from "../auth/middleware.js";
+import { signReportToken, verifyReportToken } from "../auth/tokens.js";
 import { prisma } from "../db.js";
+import { HttpError } from "../lib/errors.js";
 import { buildJobReport } from "../reports/pdf.js";
 import { toJobDTO } from "./dto.js";
 import { createJobSchema, idParamSchema, listJobsQuerySchema, updateJobSchema } from "./schemas.js";
-import { createJob, getJobForUser, listJobsForUser, updateJob } from "./service.js";
+import { createJob, getJobForUser, listJobsForUser, loadJob, updateJob } from "./service.js";
 
 export const jobsRouter = Router();
 
@@ -42,9 +45,26 @@ jobsRouter.get("/technicians", requireAuth, requireRole("ADMIN"), async (_req, r
   res.json({ technicians });
 });
 
-jobsRouter.get("/jobs/:id/report.pdf", requireAuth, async (req, res) => {
+jobsRouter.get("/jobs/:id/report-link", requireAuth, async (req, res) => {
   const { id } = idParamSchema.parse(req.params);
-  const job = await getJobForUser(currentUser(req), id);
+  await getJobForUser(currentUser(req), id);
+  res.json({ url: `/jobs/${id}/report.pdf?token=${signReportToken(id)}` });
+});
+
+// Accepts a normal Bearer token, or a short-lived report token from /report-link.
+jobsRouter.get("/jobs/:id/report.pdf", async (req, res) => {
+  const { id } = idParamSchema.parse(req.params);
+  const token = z.string().optional().parse(req.query.token);
+
+  let job;
+  if (token) {
+    if (!verifyReportToken(token, id)) throw new HttpError(401, "Report link expired or invalid");
+    job = await loadJob(id);
+  } else {
+    await new Promise<void>((resolve, reject) => requireAuth(req, res, (err?: unknown) => (err ? reject(err) : resolve())));
+    job = await getJobForUser(currentUser(req), id);
+  }
+
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `inline; filename="job-${job.id.slice(0, 8)}.pdf"`);
   buildJobReport(job).pipe(res);

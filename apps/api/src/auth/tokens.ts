@@ -34,3 +34,22 @@ export function verifyToken(token: string): AuthUser | null {
     return null;
   }
 }
+
+const reportPayloadSchema = z.object({ purpose: z.literal("report"), jobId: z.string() });
+
+/**
+ * A short-lived token for one job's PDF report. It lets the phone open the
+ * report in the system browser, which cannot send an Authorization header.
+ */
+export function signReportToken(jobId: string): string {
+  return jwt.sign({ purpose: "report", jobId }, config.JWT_SECRET, { expiresIn: "5m" });
+}
+
+export function verifyReportToken(token: string, jobId: string): boolean {
+  try {
+    const payload = reportPayloadSchema.parse(jwt.verify(token, config.JWT_SECRET));
+    return payload.jobId === jobId;
+  } catch {
+    return false;
+  }
+}

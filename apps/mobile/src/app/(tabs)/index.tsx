@@ -91,6 +91,16 @@ export default function JobsScreen() {
           </Pressable>
         )}
       />
+
+      {isAdmin ? (
+        <Pressable
+          accessibilityLabel="Create job"
+          onPress={() => router.push("/admin/new-job")}
+          style={[styles.fab, { backgroundColor: colors.primary }]}
+        >
+          <Ionicons name="add" size={28} color={colors.primaryText} />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -100,4 +110,19 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.lg, paddingVertical: 6 },
   row: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: spacing.sm },
   title: { fontSize: 16, fontWeight: "600", flex: 1 },
+  fab: {
+    position: "absolute",
+    right: spacing.xl,
+    bottom: spacing.xl,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+  },
 });
