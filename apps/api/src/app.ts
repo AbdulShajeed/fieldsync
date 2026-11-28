@@ -4,6 +4,7 @@ import helmet from "helmet";
 import { authRouter } from "./auth/routes.js";
 import { config } from "./config.js";
 import { jobsRouter } from "./jobs/routes.js";
+import { syncRouter } from "./sync/routes.js";
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
 
 export function createApp() {
@@ -20,6 +21,7 @@ export function createApp() {
 
   app.use(authRouter);
   app.use(jobsRouter);
+  app.use(syncRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
