@@ -1,6 +1,7 @@
 import cors from "cors";
 import express from "express";
 import helmet from "helmet";
+import { authRouter } from "./auth/routes.js";
 import { config } from "./config.js";
 import { errorHandler, notFoundHandler } from "./lib/errors.js";
 
@@ -15,6 +16,8 @@ export function createApp() {
   app.get("/health", (_req, res) => {
     res.json({ ok: true, time: new Date().toISOString() });
   });
+
+  app.use(authRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
