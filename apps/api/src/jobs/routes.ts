@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { currentUser, requireAuth, requireRole } from "../auth/middleware.js";
 import { prisma } from "../db.js";
+import { buildJobReport } from "../reports/pdf.js";
 import { toJobDTO } from "./dto.js";
 import { createJobSchema, idParamSchema, listJobsQuerySchema, updateJobSchema } from "./schemas.js";
 import { createJob, getJobForUser, listJobsForUser, updateJob } from "./service.js";
@@ -39,4 +40,12 @@ jobsRouter.get("/technicians", requireAuth, requireRole("ADMIN"), async (_req, r
     orderBy: { name: "asc" },
   });
   res.json({ technicians });
+});
+
+jobsRouter.get("/jobs/:id/report.pdf", requireAuth, async (req, res) => {
+  const { id } = idParamSchema.parse(req.params);
+  const job = await getJobForUser(currentUser(req), id);
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("Content-Disposition", `inline; filename="job-${job.id.slice(0, 8)}.pdf"`);
+  buildJobReport(job).pipe(res);
 });
