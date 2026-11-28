@@ -16,6 +16,7 @@ interface AuthState {
   signOut: () => Promise<void>;
 }
 
+let signingOut = false;
 const signOutListeners = new Set<() => Promise<void> | void>();
 
 /** Lets other modules (local database, sockets) clean up on sign out. */
@@ -51,10 +52,16 @@ export const useAuth = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
-    if (!get().token) return;
-    for (const listener of signOutListeners) await listener();
-    await Promise.all([SecureStore.deleteItemAsync(TOKEN_KEY), SecureStore.deleteItemAsync(USER_KEY)]);
-    set({ token: null, user: null });
+    // Listeners may call the API, and a 401 there would call signOut again.
+    if (!get().token || signingOut) return;
+    signingOut = true;
+    try {
+      for (const listener of signOutListeners) await Promise.resolve(listener()).catch(() => undefined);
+      await Promise.all([SecureStore.deleteItemAsync(TOKEN_KEY), SecureStore.deleteItemAsync(USER_KEY)]);
+      set({ token: null, user: null });
+    } finally {
+      signingOut = false;
+    }
   },
 }));
 

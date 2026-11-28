@@ -5,6 +5,8 @@ import { useEffect } from "react";
 import { clearLocalData } from "@/db/database";
 import { onSignOut, useAuth } from "@/store/auth";
 import { useSettings } from "@/store/settings";
+import { listenForNotificationTaps, registerForPushNotifications, unregisterPushToken } from "@/notifications";
+import { connectRealtime } from "@/realtime/socket";
 import { startSyncRuntime } from "@/sync/runtime";
 import { useAppTheme } from "@/theme";
 
@@ -14,6 +16,7 @@ const queryClient = new QueryClient({
 
 // Another person may sign in next on a shared device, so drop local data.
 onSignOut(async () => {
+  await unregisterPushToken();
   await clearLocalData();
   queryClient.clear();
 });
@@ -21,7 +24,8 @@ onSignOut(async () => {
 export default function RootLayout() {
   const { isDark, colors } = useAppTheme();
   const ready = useAuth((s) => s.ready);
-  const signedIn = useAuth((s) => s.token !== null);
+  const token = useAuth((s) => s.token);
+  const signedIn = token !== null;
 
   useEffect(() => {
     void useAuth.getState().restore();
@@ -29,9 +33,17 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (!signedIn) return;
-    return startSyncRuntime(queryClient);
-  }, [signedIn]);
+    if (!token) return;
+    const stopSync = startSyncRuntime(queryClient);
+    const stopRealtime = connectRealtime(token);
+    const stopTaps = listenForNotificationTaps();
+    void registerForPushNotifications();
+    return () => {
+      stopSync();
+      stopRealtime();
+      stopTaps();
+    };
+  }, [token]);
 
   const base = isDark ? DarkTheme : DefaultTheme;
   const theme = {
