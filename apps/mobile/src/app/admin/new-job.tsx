@@ -2,15 +2,15 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import { router } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Alert } from "@/lib/alert";
-import { Button, Field, SectionTitle } from "@/components/ui";
+import { Button, Chip, Field, SectionTitle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { errorMessage } from "@/lib/errors";
 import type { Priority } from "@/lib/types";
 import { useSyncStatus } from "@/store/sync";
 import { requestSync } from "@/sync/runtime";
-import { spacing, useAppTheme } from "@/theme";
+import { fonts, spacing, useAppTheme } from "@/theme";
 
 interface Technician {
   id: string;
@@ -86,7 +86,7 @@ export default function NewJobScreen() {
 
   return (
     <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md, paddingBottom: 48 }} keyboardShouldPersistTaps="handled">
-      {!online ? <Text style={{ color: colors.warning }}>You are offline. Creating a job needs a connection.</Text> : null}
+      {!online ? <Text style={{ color: colors.warning, fontFamily: fonts.body }}>You are offline. Creating a job needs a connection.</Text> : null}
       <Field label="Title" value={form.title} onChangeText={set("title")} placeholder="Install smart door lock" />
       <Field label="Description" value={form.description} onChangeText={set("description")} multiline />
       <Field label="Customer name" value={form.customerName} onChangeText={set("customerName")} />
@@ -109,8 +109,8 @@ export default function NewJobScreen() {
       <Chips options={PRIORITIES.map((p) => p[0] + p.slice(1).toLowerCase())} selected={PRIORITIES.indexOf(priority)} onSelect={(i) => setPriority(PRIORITIES[i]!)} />
 
       <SectionTitle>Assign to</SectionTitle>
-      {technicians.isLoading ? <Text style={{ color: colors.muted }}>Loading technicians...</Text> : null}
-      {technicians.error ? <Text style={{ color: colors.danger }}>{errorMessage(technicians.error)}</Text> : null}
+      {technicians.isLoading ? <Text style={{ color: colors.muted, fontFamily: fonts.body }}>Loading technicians...</Text> : null}
+      {technicians.error ? <Text style={{ color: colors.danger, fontFamily: fonts.body }}>{errorMessage(technicians.error)}</Text> : null}
       <Chips
         options={["Unassigned", ...(technicians.data ?? []).map((t) => t.name)]}
         selected={assigneeId ? (technicians.data ?? []).findIndex((t) => t.id === assigneeId) + 1 : 0}
@@ -123,21 +123,11 @@ export default function NewJobScreen() {
 }
 
 function Chips({ options, selected, onSelect }: { options: string[]; selected: number; onSelect: (i: number) => void }) {
-  const { colors } = useAppTheme();
   return (
     <View style={styles.chips}>
-      {options.map((label, i) => {
-        const active = i === selected;
-        return (
-          <Pressable
-            key={label + i}
-            onPress={() => onSelect(i)}
-            style={[styles.chip, { borderColor: active ? colors.primary : colors.border, backgroundColor: active ? colors.primary : "transparent" }]}
-          >
-            <Text style={{ color: active ? colors.primaryText : colors.text }}>{label}</Text>
-          </Pressable>
-        );
-      })}
+      {options.map((label, i) => (
+        <Chip key={label + i} label={label} selected={i === selected} onPress={() => onSelect(i)} />
+      ))}
     </View>
   );
 }
@@ -145,5 +135,4 @@ function Chips({ options, selected, onSelect }: { options: string[]; selected: n
 const styles = StyleSheet.create({
   row: { flexDirection: "row", gap: spacing.md },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm },
-  chip: { borderWidth: 1, borderRadius: 999, paddingHorizontal: spacing.md, paddingVertical: 6 },
 });
