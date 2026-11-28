@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from "expo-sqlite";
 import type { Job, LocalJob } from "@/lib/types";
 import type { JobStore } from "@/sync/types";
-import { getDb, getMeta, setMeta } from "./database";
+import { getDb, getMeta, inTransaction, setMeta } from "./database";
 
 interface JobRow {
   data: string;
@@ -48,7 +48,7 @@ export const jobStore: JobStore = {
   async upsertMany(jobs) {
     if (jobs.length === 0) return;
     const db = await getDb();
-    await db.withExclusiveTransactionAsync(async (tx) => {
+    await inTransaction(db, async (tx) => {
       for (const job of jobs) await saveJob(job, tx);
     });
   },

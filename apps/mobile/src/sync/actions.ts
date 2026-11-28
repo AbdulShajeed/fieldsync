@@ -1,6 +1,6 @@
 import { randomUUID } from "expo-crypto";
 import * as Location from "expo-location";
-import { getDb } from "@/db/database";
+import { getDb, inTransaction } from "@/db/database";
 import { getJob, saveJob } from "@/db/jobsRepo";
 import { enqueue } from "@/db/outboxRepo";
 import { distanceMeters, ON_SITE_RADIUS_M } from "@/lib/geo";
@@ -22,7 +22,7 @@ async function recordChange(
 ) {
   const db = await getDb();
   const at = new Date();
-  await db.withExclusiveTransactionAsync(async (tx) => {
+  await inTransaction(db, async (tx) => {
     const job = await getJob(jobId, tx);
     if (!job) throw new Error("This job is not on your phone anymore");
     if (job.status === "CANCELLED") throw new Error("This job was cancelled");

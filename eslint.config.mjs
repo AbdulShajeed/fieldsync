@@ -10,6 +10,7 @@ export default tseslint.config(
       "**/.expo/**",
       "apps/api/src/generated/**",
       "apps/mobile/expo-env.d.ts",
+      "apps/mobile/metro.config.js",
     ],
   },
   ...tseslint.configs.recommended,

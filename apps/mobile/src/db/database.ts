@@ -1,4 +1,5 @@
 import * as SQLite from "expo-sqlite";
+import { Platform } from "react-native";
 
 /**
  * Local SQLite database. It is the source of truth for the UI: screens read
@@ -51,11 +52,27 @@ async function open() {
   return db;
 }
 
+/**
+ * Runs `task` in one transaction. Phones use an exclusive transaction, which
+ * blocks other queries until it finishes. Web does not support that, so it
+ * falls back to a plain transaction on the same connection.
+ */
+export async function inTransaction(
+  db: SQLite.SQLiteDatabase,
+  task: (tx: SQLite.SQLiteDatabase) => Promise<void>,
+): Promise<void> {
+  if (Platform.OS === "web") {
+    await db.withTransactionAsync(() => task(db));
+    return;
+  }
+  await db.withExclusiveTransactionAsync((tx) => task(tx as unknown as SQLite.SQLiteDatabase));
+}
+
 async function migrate(db: SQLite.SQLiteDatabase) {
   const row = await db.getFirstAsync<{ user_version: number }>("PRAGMA user_version");
   const current = row?.user_version ?? 0;
   for (let v = current; v < MIGRATIONS.length; v++) {
-    await db.withExclusiveTransactionAsync(async (tx) => {
+    await inTransaction(db, async (tx) => {
       await tx.execAsync(MIGRATIONS[v]!);
       await tx.execAsync(`PRAGMA user_version = ${v + 1}`);
     });

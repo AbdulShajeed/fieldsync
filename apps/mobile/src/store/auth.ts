@@ -1,5 +1,5 @@
-import * as SecureStore from "expo-secure-store";
 import { create } from "zustand";
+import { secureStorage } from "@/lib/secureStorage";
 import { api, configureApi } from "@/lib/api";
 import type { User } from "@/lib/types";
 
@@ -32,8 +32,8 @@ export const useAuth = create<AuthState>((set, get) => ({
 
   restore: async () => {
     const [token, userJson] = await Promise.all([
-      SecureStore.getItemAsync(TOKEN_KEY),
-      SecureStore.getItemAsync(USER_KEY),
+      secureStorage.getItem(TOKEN_KEY),
+      secureStorage.getItem(USER_KEY),
     ]);
     const user = userJson ? (JSON.parse(userJson) as User) : null;
     set({ token: token && user ? token : null, user: token ? user : null, ready: true });
@@ -45,8 +45,8 @@ export const useAuth = create<AuthState>((set, get) => ({
       body: { email, password },
     });
     await Promise.all([
-      SecureStore.setItemAsync(TOKEN_KEY, res.token),
-      SecureStore.setItemAsync(USER_KEY, JSON.stringify(res.user)),
+      secureStorage.setItem(TOKEN_KEY, res.token),
+      secureStorage.setItem(USER_KEY, JSON.stringify(res.user)),
     ]);
     set({ token: res.token, user: res.user });
   },
@@ -57,7 +57,7 @@ export const useAuth = create<AuthState>((set, get) => ({
     signingOut = true;
     try {
       for (const listener of signOutListeners) await Promise.resolve(listener()).catch(() => undefined);
-      await Promise.all([SecureStore.deleteItemAsync(TOKEN_KEY), SecureStore.deleteItemAsync(USER_KEY)]);
+      await Promise.all([secureStorage.removeItem(TOKEN_KEY), secureStorage.removeItem(USER_KEY)]);
       set({ token: null, user: null });
     } finally {
       signingOut = false;
