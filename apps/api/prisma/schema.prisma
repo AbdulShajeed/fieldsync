@@ -1,0 +1,126 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  TECHNICIAN
+}
+
+enum JobStatus {
+  ASSIGNED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  name         String
+  passwordHash String
+  role         Role     @default(TECHNICIAN)
+  pushToken    String?
+  createdAt    DateTime @default(now())
+
+  assignedJobs Job[]     @relation("AssignedJobs")
+  createdJobs  Job[]     @relation("CreatedJobs")
+  checkIns     CheckIn[]
+  photos       Photo[]
+}
+
+model Job {
+  id             String    @id @default(uuid()) @db.Uuid
+  title          String
+  description    String    @default("")
+  customerName   String
+  customerPhone  String?
+  address        String
+  lat            Float
+  lng            Float
+  scheduledAt    DateTime
+  priority       Priority  @default(NORMAL)
+  status         JobStatus @default(ASSIGNED)
+  notes          String    @default("")
+  notesUpdatedAt DateTime?
+
+  signatureSvg    String?
+  signatureWidth  Int?
+  signatureHeight Int?
+  signedBy        String?
+  signedAt        DateTime?
+  completedAt     DateTime?
+
+  // Bumped on every change. Clients send it back as `baseVersion` so the
+  // server can tell when an offline edit was made against stale data.
+  version   Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  assigneeId  String? @db.Uuid
+  assignee    User?   @relation("AssignedJobs", fields: [assigneeId], references: [id])
+  createdById String  @db.Uuid
+  createdBy   User    @relation("CreatedJobs", fields: [createdById], references: [id])
+
+  checkIns CheckIn[]
+  photos   Photo[]
+
+  @@index([assigneeId, updatedAt])
+  @@index([updatedAt])
+}
+
+model CheckIn {
+  // Generated on the device so retries are idempotent.
+  id             String   @id @db.Uuid
+  jobId          String   @db.Uuid
+  job            Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId         String   @db.Uuid
+  user           User     @relation(fields: [userId], references: [id])
+  lat            Float
+  lng            Float
+  accuracy       Float?
+  distanceMeters Float
+  capturedAt     DateTime
+  createdAt      DateTime @default(now())
+
+  @@index([jobId])
+}
+
+model Photo {
+  // Generated on the device so retries are idempotent.
+  id         String   @id @db.Uuid
+  jobId      String   @db.Uuid
+  job        Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId     String   @db.Uuid
+  user       User     @relation(fields: [userId], references: [id])
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  note       String   @default("")
+  capturedAt DateTime
+  createdAt  DateTime @default(now())
+
+  @@index([jobId])
+}
+
+// Remembers which offline mutations were already applied, so a retried
+// request returns the original result instead of applying twice.
+model ProcessedMutation {
+  id        String   @id @db.Uuid
+  userId    String   @db.Uuid
+  result    Json
+  createdAt DateTime @default(now())
+}
