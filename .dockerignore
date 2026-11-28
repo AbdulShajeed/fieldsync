@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.expo
+**/.env
+apps/api/uploads
+apps/api/src/generated
+apps/mobile/*
+!apps/mobile/package.json
+.git
+.github

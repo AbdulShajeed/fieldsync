@@ -1,0 +1,43 @@
+# Runs Postgres and the API. The mobile app runs on your machine with Expo.
+#   docker compose up --build
+#   docker compose exec api npm run db:seed
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: fieldsync
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:postgres@db:5432/fieldsync
+      # Local development only. Set a real secret anywhere else.
+      JWT_SECRET: ${JWT_SECRET:-local-dev-secret-change-me}
+      PORT: 4000
+      UPLOAD_DIR: /data/uploads
+      EXPO_PUSH_ENABLED: "false"
+    ports:
+      - "4000:4000"
+    volumes:
+      - uploads:/data/uploads
+
+volumes:
+  pgdata:
+  uploads:
