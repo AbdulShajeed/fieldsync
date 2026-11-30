@@ -1,26 +1,22 @@
 import { useMemo, useState } from "react";
-import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { JobCard } from "@/components/JobCard";
 import { OfflineBanner } from "@/components/OfflineBanner";
 import { Chip, EmptyState, Skeleton } from "@/components/ui";
 import { useJobs } from "@/hooks/useJobs";
-import type { LocalJob } from "@/lib/types";
+import { filterJobs, isActive, type JobFilter } from "@/lib/jobFilter";
 import { useAuth } from "@/store/auth";
 import { useSyncStatus } from "@/store/sync";
 import { requestSync } from "@/sync/runtime";
 import { depth, fonts, radius, spacing, useAppTheme } from "@/theme";
 
-type Filter = "active" | "done" | "all";
-
-const FILTERS: { value: Filter; label: string }[] = [
+const FILTERS: { value: JobFilter; label: string }[] = [
   { value: "active", label: "Active" },
   { value: "done", label: "Done" },
   { value: "all", label: "All" },
 ];
-
-const isActive = (job: LocalJob) => job.status === "ASSIGNED" || job.status === "IN_PROGRESS";
 
 export default function JobsScreen() {
   const { colors, isDark } = useAppTheme();
@@ -29,14 +25,12 @@ export default function JobsScreen() {
   const syncing = useSyncStatus((s) => s.state === "syncing");
   const pending = useSyncStatus((s) => s.pending);
   const { data, isLoading } = useJobs();
-  const [filter, setFilter] = useState<Filter>("active");
+  const [filter, setFilter] = useState<JobFilter>("active");
+  const [query, setQuery] = useState("");
 
   const all = useMemo(() => data ?? [], [data]);
-  const jobs = useMemo(() => {
-    if (filter === "active") return all.filter(isActive);
-    if (filter === "done") return all.filter((j) => !isActive(j));
-    return all;
-  }, [all, filter]);
+  const jobs = useMemo(() => filterJobs(all, filter, query), [all, filter, query]);
+  const searching = query.trim().length > 0;
   const openCount = all.filter(isActive).length;
   const highCount = all.filter((j) => isActive(j) && j.priority === "HIGH").length;
 
@@ -50,6 +44,29 @@ export default function JobsScreen() {
         <Tile label="Open jobs" value={openCount} accent />
         <Tile label="High priority" value={highCount} danger={highCount > 0} />
         <Tile label="To send" value={pending} warn={pending > 0} />
+      </View>
+      <View style={[styles.search, { backgroundColor: colors.inputBackground, borderColor: colors.border }]}>
+        <Ionicons name="search" size={18} color={colors.muted} />
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Search customer, address or job"
+          placeholderTextColor={colors.muted}
+          selectionColor={colors.primary}
+          underlineColorAndroid="transparent"
+          autoCorrect={false}
+          autoCapitalize="none"
+          returnKeyType="search"
+          clearButtonMode="never"
+          accessibilityRole="search"
+          accessibilityLabel="Search jobs"
+          style={[styles.searchInput, { color: colors.text }]}
+        />
+        {searching ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={10} onPress={() => setQuery("")}>
+            <Ionicons name="close-circle" size={18} color={colors.muted} />
+          </Pressable>
+        ) : null}
       </View>
       <View style={styles.filters}>
         {FILTERS.map((f) => (
@@ -68,6 +85,8 @@ export default function JobsScreen() {
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 110, gap: spacing.md }}
         refreshControl={<RefreshControl refreshing={syncing} onRefresh={requestSync} tintColor={colors.primary} />}
         ListHeaderComponent={header}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         ListEmptyComponent={
           isLoading ? (
             <View style={{ gap: spacing.md }}>
@@ -77,9 +96,13 @@ export default function JobsScreen() {
             </View>
           ) : (
             <EmptyState
-              icon="briefcase-outline"
-              title={filter === "active" ? "No active jobs" : "Nothing here"}
-              message="Pull down to sync. New jobs show up here, even when you are offline later."
+              icon={searching ? "search-outline" : "briefcase-outline"}
+              title={searching ? "No matching jobs" : filter === "active" ? "No active jobs" : "Nothing here"}
+              message={
+                searching
+                  ? `Nothing in ${filter === "all" ? "your jobs" : `${filter} jobs`} matches "${query.trim()}". Try another word or switch tabs.`
+                  : "Pull down to sync. New jobs show up here, even when you are offline later."
+              }
             />
           )
         }
@@ -126,6 +149,16 @@ const styles = StyleSheet.create({
   tile: { flex: 1, borderWidth: 1, borderRadius: radius.md, paddingVertical: spacing.md, paddingHorizontal: spacing.md },
   tileValue: { fontSize: 38, lineHeight: 40, fontFamily: fonts.display },
   tileLabel: { fontSize: 11.5, fontFamily: fonts.displaySemi, textTransform: "uppercase", letterSpacing: 1 },
+  search: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
+    minHeight: 46,
+  },
+  searchInput: { flex: 1, fontSize: 16, fontFamily: fonts.body, paddingVertical: spacing.sm },
   filters: { flexDirection: "row", gap: spacing.sm },
   fab: {
     position: "absolute",
