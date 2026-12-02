@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import PDFDocument from "pdfkit";
 import type { JobWithRelations } from "../jobs/dto.js";
-import { ON_SITE_RADIUS_M } from "../lib/geo.js";
+import { formatDistance, ON_SITE_RADIUS_M } from "../lib/geo.js";
 import { photoPath } from "../lib/storage.js";
 
 const MARGIN = 50;
@@ -46,7 +46,7 @@ export function buildJobReport(job: JobWithRelations): PDFKit.PDFDocument {
   if (job.checkIns.length === 0) doc.fillColor(MUTED).text("No check-ins.").fillColor("black");
   for (const c of job.checkIns) {
     const where = c.distanceMeters <= ON_SITE_RADIUS_M ? "on site" : "off site";
-    doc.text(`${fmt(c.capturedAt)}  ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}  ${Math.round(c.distanceMeters)} m from address (${where})`);
+    doc.text(`${fmt(c.capturedAt)}  ${c.lat.toFixed(5)}, ${c.lng.toFixed(5)}  ${formatDistance(c.distanceMeters)} from address (${where})`);
   }
 
   doc.moveDown().font("Helvetica-Bold").fontSize(12).text("Photos").fontSize(10).font("Helvetica");

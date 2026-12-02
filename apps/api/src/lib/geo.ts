@@ -16,3 +16,12 @@ export function distanceMeters(
 
 /** Check-ins farther than this from the job address are flagged as off site. */
 export const ON_SITE_RADIUS_M = 250;
+
+/** Readable distance for reports: whole meters under 1 km, otherwise km with one decimal (whole km past 100 km). */
+export function formatDistance(meters: number): string {
+  if (!Number.isFinite(meters) || meters < 0) return "unknown distance";
+  const m = Math.round(meters);
+  if (m < 1000) return `${m} m`;
+  const km = m / 1000;
+  return km < 100 ? `${km.toFixed(1).replace(/\.0$/, "")} km` : `${Math.round(km)} km`;
+}
