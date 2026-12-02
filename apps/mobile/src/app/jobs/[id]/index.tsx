@@ -13,6 +13,7 @@ import { useJob } from "@/hooks/useJobs";
 import { api, authHeaders } from "@/lib/api";
 import { API_URL } from "@/lib/config";
 import { errorMessage } from "@/lib/errors";
+import { formatDistance } from "@/lib/geo";
 import type { Job } from "@/lib/types";
 import { useAuth } from "@/store/auth";
 import { useSyncStatus } from "@/store/sync";
@@ -113,7 +114,7 @@ export default function JobDetailScreen() {
         </View>
         <MapTile
           label={`${job.lat.toFixed(4)}, ${job.lng.toFixed(4)}`}
-          sublabel={latestCheckIn ? (latestCheckIn.onSite ? `ON SITE · ${latestCheckIn.distanceMeters} m` : `OFF SITE · ${latestCheckIn.distanceMeters} m`) : "Not checked in"}
+          sublabel={latestCheckIn ? (latestCheckIn.onSite ? `ON SITE · ${formatDistance(latestCheckIn.distanceMeters)}` : `OFF SITE · ${formatDistance(latestCheckIn.distanceMeters)}`) : "Not checked in"}
           onSite={latestCheckIn ? latestCheckIn.onSite : null}
         />
         <View style={styles.actions}>
@@ -142,7 +143,7 @@ export default function JobDetailScreen() {
           <View style={[styles.row, { paddingLeft: spacing.sm }]}>
             <Text style={{ color: colors.text, fontFamily: fonts.mono, fontSize: 13 }}>{fmt(c.capturedAt)}</Text>
             <Text style={{ color: c.onSite ? colors.success : colors.warning, fontFamily: fonts.displaySemi, fontSize: 16, textTransform: "uppercase", letterSpacing: 0.8 }}>
-              {c.onSite ? "On site" : "Off site"} · {c.distanceMeters} m
+              {c.onSite ? "On site" : "Off site"} · {formatDistance(c.distanceMeters)}
             </Text>
           </View>
         </Card>
