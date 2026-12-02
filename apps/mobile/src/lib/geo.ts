@@ -10,3 +10,15 @@ export function distanceMeters(a: { lat: number; lng: number }, b: { lat: number
 }
 
 export const ON_SITE_RADIUS_M = 250;
+
+/**
+ * Human-friendly distance for check-in labels: whole meters under 1 km,
+ * one decimal in km up to 100 km, whole km beyond that.
+ */
+export function formatDistance(meters: number): string {
+  if (!Number.isFinite(meters) || meters < 0) return "—";
+  const m = Math.round(meters);
+  if (m < 1000) return m + " m";
+  const km = m / 1000;
+  return km < 100 ? km.toFixed(1).replace(/\.0$/, "") + " km" : Math.round(km) + " km";
+}
